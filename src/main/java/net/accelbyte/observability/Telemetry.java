@@ -43,6 +43,10 @@ public final class Telemetry {
     public static final AttributeKey<String> DB_COLLECTION_NAME =
             AttributeKey.stringKey("db.collection.name");
 
+    /** The id of the AGS event being handled. */
+    public static final AttributeKey<String> MESSAGING_MESSAGE_ID =
+            AttributeKey.stringKey("messaging.message.id");
+
     // deployment.environment.name, service.version and the app type are resource attributes,
     // set from the environment by the startup script rather than by the app.
 
@@ -67,6 +71,10 @@ public final class Telemetry {
 
     public static final AttributeKey<String> EXTEND_OPERATION =
             AttributeKey.stringKey("extend.operation");
+
+    /** The AGS event type, e.g. userLoggedIn. */
+    public static final AttributeKey<String> EXTEND_EVENT_NAME =
+            AttributeKey.stringKey("extend.event.name");
 
     // Add keys for the entities this app owns here, named extend.<entity>.<field>.
 }

@@ -1,10 +1,14 @@
 package net.accelbyte.service;
 
 import com.google.protobuf.Empty;
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import lombok.extern.slf4j.Slf4j;
 import net.accelbyte.iam.account.UserAuthenticationUserLoggedInServiceGrpc;
 import net.accelbyte.iam.account.UserLoggedIn;
+import net.accelbyte.observability.Obs;
 import org.lognet.springboot.grpc.GRpcService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,11 +31,27 @@ public class LoginHandler extends UserAuthenticationUserLoggedInServiceGrpc.User
 
     @Override
     public void onMessage(UserLoggedIn request, StreamObserver<Empty> responseObserver) {
-        String userId = request.getUserId();
-        entitlementService.grantEntitlement(userId, itemIdToGrant);
+        Span span = Obs.startSpan("LoginHandler.OnMessage");
+        try (Scope scope = span.makeCurrent()) {
+            EventTags.tag(span, request.getId(), request.getName(), request.getNamespace(),
+                    request.getUserId(), request.getTraceId());
+            // The event's identity is on the span; the event itself is never logged.
+            log.info("received an event");
 
-        log.info("received a message: {}", request);
-        responseObserver.onNext(Empty.getDefaultInstance());
-        responseObserver.onCompleted();
+            try {
+                entitlementService.grantEntitlement(request.getUserId(), itemIdToGrant);
+            } catch (RuntimeException e) {
+                Obs.recordError(log, e, "failed to grant entitlement");
+                responseObserver.onError(Status.INTERNAL
+                        .withDescription("failed to grant entitlement: " + e.getMessage())
+                        .asRuntimeException());
+                return;
+            }
+
+            responseObserver.onNext(Empty.getDefaultInstance());
+            responseObserver.onCompleted();
+        } finally {
+            span.end();
+        }
     }
 }
